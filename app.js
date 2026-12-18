@@ -304,7 +304,7 @@ const L = {
   nav: a => `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}&travelmode=driving`,
   apple: a => `https://maps.apple.com/?daddr=${a.lat},${a.lon}&dirflg=d`,
   place: a => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.mapsQ || `${a.lat},${a.lon}`)}`,
-  komoot: a => S.komoot[a.id] || a.komoot || `https://www.komoot.com/plan/@${a.lat},${a.lon},14z`
+  komoot: a => S.komoot[a.id] || a.komoot || null
 };
 
 // ---------- Rendering ----------
@@ -393,7 +393,7 @@ function renderToday() {
       <div class="links">
         <a class="primary" href="${L.nav(cur.a)}" target="_blank" rel="noopener">🚗 Navigation</a>
         <a href="${L.apple(cur.a)}" target="_blank" rel="noopener">🗺️ Apple Karten</a>
-        ${cur.a.type === 'hike' ? `<a href="${L.komoot(cur.a)}" target="_blank" rel="noopener">🥾 Komoot</a>` : ''}
+        ${L.komoot(cur.a) ? `<a href="${L.komoot(cur.a)}" target="_blank" rel="noopener">🥾 Komoot</a>` : ''}
         <a href="#" data-a="detail" data-id="${cur.a.id}" data-d="${d}">ℹ️ Details</a></div></div>` : ''}
     <div class="row wrap"><button class="btn primary" data-a="suggest">✨ Was jetzt? (spontan)</button><button class="btn" data-a="optimize">🔄 Plan nach Wetter</button></div>
     ${dayCard(d)}`;
@@ -501,7 +501,6 @@ async function openDetail(id, d) {
   const facts = [['Dauer', a.dur + ' h'], a.km && ['Strecke', a.km + ' km'], a.hm && ['Höhenmeter', a.hm], a.diff && ['Schwierigkeit', a.diff],
     a.pr && ['Weg', a.pr], a.fee && ['Gebühr', a.fee], a.price && ['Preis', a.price], ['Zone', ZONES[a.zone]?.short], ['Fahrt ab Hotel', `ca. ${travelMin(TRIP.hotel, pos(a))} Min.`]].filter(Boolean);
   const scores = tripDates().map(x => ({ x, s: scoreAct(a, x) })).filter(o => o.s != null);
-  const isCustomKomoot = !!S.komoot[a.id];
   openSheet(esc(a.title), `
     <div class="gallery" id="gal"><div class="ph">${TYPE_ICON[a.type]}</div></div>
     <div class="chips"><span class="chip">${TYPE_ICON[a.type]} ${TYPE_NAME[a.type]}</span>${pd ? `<span class="chip">📅 ${dLabel(pd)}</span>` : '<span class="chip">nicht verplant</span>'}${S.done[a.id] ? '<span class="chip good">✓ erledigt</span>' : ''}</div>
@@ -511,7 +510,7 @@ async function openDetail(id, d) {
       <a class="primary" href="${L.nav(a)}" target="_blank" rel="noopener">🚗 Navigation</a>
       <a href="${L.apple(a)}" target="_blank" rel="noopener">🗺️ Apple Karten</a>
       <a href="${L.place(a)}" target="_blank" rel="noopener">📍 Google Maps</a>
-      ${a.type === 'hike' || a.type === 'sight' ? `<a href="${L.komoot(a)}" target="_blank" rel="noopener">🥾 Komoot${isCustomKomoot || a.komoot ? '-Tour' : ' (Planer)'}</a>` : ''}
+      ${L.komoot(a) ? `<a href="${L.komoot(a)}" target="_blank" rel="noopener">🥾 Komoot-Tour</a>` : ''}
       ${a.info ? `<a href="${a.info}" target="_blank" rel="noopener">ℹ️ Infos</a>` : ''}
       ${a.pr ? `<a href="https://simplifica.madeira.gov.pt/" target="_blank" rel="noopener">🎟️ Reservieren</a>` : ''}
     </div>` : ''}
