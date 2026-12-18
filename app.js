@@ -465,7 +465,7 @@ function renderWeather() {
 function renderInfo() {
   view().innerHTML = `<div class="card"><h3>Reise</h3><div class="small">✈️ ${esc(TRIP.flightOut)}<br>✈️ ${esc(TRIP.flightBack)}<br>🏨 <a href="${L.place({ mapsQ: TRIP.hotel.q })}" target="_blank" rel="noopener">${esc(TRIP.hotel.name)}, Caniço de Baixo</a><br>🚗 ${esc(TRIP.car)}</div></div>
     <div class="card"><h3>Wandern 2026: Regeln</h3><ul class="tips small">
-      <li>Klassifizierte PR-Wege kosten <b>4,50 € p. P.</b>, der <b>PR1 10,50 €</b>. Reservierung und Bezahlung nur online über <a href="https://simplifica.madeira.gov.pt/" target="_blank" rel="noopener">SIMplifica</a>. Ohne Reservierung drohen Bußgelder.</li>
+      <li>Klassifizierte PR-Wege kosten <b>4,50 € p. P.</b>, der <b>PR1 10,50 €</b>. Reservierung und Bezahlung nur online über <a href="https://simplifica.madeira.gov.pt/services/78-82-259" target="_blank" rel="noopener">SIMplifica</a>. Ohne Reservierung drohen Bußgelder.</li>
       <li>PR1 ist seit der Wiedereröffnung 2026 <b>Einbahn</b> Richtung Pico Ruivo.</li>
       <li>Wege können kurzfristig gesperrt werden (Steinschlag, Sturm). Den Status vor jeder Tour prüfen.</li>
       <li>Tipp: wegen des Wetter-Optimierers erst 1–2 Tage vorher buchen.</li></ul>
@@ -512,7 +512,7 @@ async function openDetail(id, d) {
       <a href="${L.place(a)}" target="_blank" rel="noopener">📍 Google Maps</a>
       ${L.komoot(a) ? `<a href="${L.komoot(a)}" target="_blank" rel="noopener">🥾 Komoot-Tour</a>` : ''}
       ${a.info ? `<a href="${a.info}" target="_blank" rel="noopener">ℹ️ Infos</a>` : ''}
-      ${a.pr ? `<a href="https://simplifica.madeira.gov.pt/" target="_blank" rel="noopener">🎟️ Reservieren</a>` : ''}
+      ${a.pr ? `<a href="https://simplifica.madeira.gov.pt/services/78-82-259" target="_blank" rel="noopener" title="SIMplifica-Buchung: dort ${esc(a.pr)} auswählen">🎟️ Reservieren: ${esc(a.pr)} wählen</a>` : ''}
     </div>` : ''}
     ${a.tips?.length ? `<h3>Tipps</h3><ul class="tips">${a.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
     ${scores.length ? `<h3>Wetter-Eignung</h3><div class="chips">${scores.map(o => `<span class="chip ${scoreCls(o.s)}">${dLabel(o.x)} ${o.s}</span>`).join('')}</div>` : ''}

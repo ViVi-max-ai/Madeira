@@ -298,7 +298,7 @@ const CHECKLIST = [
 const LINKS = [
   { t: 'Wanderwege: Status & Regeln 2026 (Visit Madeira)', u: 'https://visitmadeira.com/en/blog/visit-madeira/everything-you-need-to-know-about-hiking-in-madeira-in-2026/' },
   { t: 'Wandern auf Madeira (offizielle Seite, Sperrungen)', u: 'https://www.visitmadeira.com/en/what-to-do/nature-seekers/activities/hiking/' },
-  { t: 'SIMplifica: Trail-Reservierung & Gebühr', u: 'https://simplifica.madeira.gov.pt/' },
+  { t: 'SIMplifica: Trail-Reservierung & Gebühr', u: 'https://simplifica.madeira.gov.pt/services/78-82-259' },
   { t: 'Webcams Madeira (Gipfel über den Wolken?)', u: 'https://www.netmadeira.com/webcams-madeira' },
   { t: 'IPMA: offizieller Wetterdienst Portugal', u: 'https://www.ipma.pt/en/' },
   { t: 'Windy: Wind & Wolken', u: 'https://www.windy.com/32.736/-16.928' },

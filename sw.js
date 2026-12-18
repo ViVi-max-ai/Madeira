@@ -1,5 +1,5 @@
 // Service Worker: App offline, Bilder dauerhaft im Cache, Wetter/APIs netzwerk-zuerst
-const VERSION = 'madeira26-v2';
+const VERSION = 'madeira26-v3';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
