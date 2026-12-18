@@ -5,8 +5,9 @@ const LS_STATE = 'madeira26-state-v1';
 const LS_WX = 'madeira26-weather-v1';
 const LS_IMG = 'madeira26-img-v1';
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const TYPE_ICON = { hike: '🥾', sight: '📍', relax: '🌴', food: '🍽️', event: '🎉', travel: '✈️' };
-const TYPE_NAME = { hike: 'Wandern', sight: 'Sehenswert', relax: 'Entspannung', food: 'Essen', event: 'Termin', travel: 'Reise' };
+const TYPE_ICON = { hike: '🥾', sight: '📍', relax: '🌴', food: '🍽️', shop: '🛒', garden: '🌱', event: '🎉', travel: '✈️' };
+const TYPE_NAME = { hike: 'Wandern', sight: 'Sehenswert', relax: 'Entspannung', food: 'Essen', shop: 'Einkaufen', garden: 'Gartencenter', event: 'Termin', travel: 'Reise' };
+const INDOOR_TYPES = ['food', 'shop', 'garden'];
 const A = Object.fromEntries(ACTIVITIES.map(a => [a.id, a]));
 
 const $ = s => document.querySelector(s);
@@ -27,7 +28,7 @@ function tripDates() {
 // ---------- Zustand ----------
 function defaultState() {
   return { days: clone(DEFAULT_PLAN), done: {}, notes: {}, komoot: {}, custom: [], check: {},
-    demo: false, demoSeed: 1, simDate: '', simTime: '', tab: 'today', sel: '', planMode: 'day', poolFilter: 'all' };
+    demo: false, demoSeed: 1, simDate: '', simTime: '', tab: 'today', sel: '', planMode: 'day', poolFilter: 'all', poolView: 'list' };
 }
 function loadState() {
   let s; try { s = JSON.parse(localStorage.getItem(LS_STATE)); } catch { s = null; }
@@ -162,6 +163,7 @@ function timeline(d, prog, start) {
     if (a.type === 'hike' && r.start < sun.rise - 10) r.warn.push(`Start vor Sonnenaufgang (${fmt(sun.rise)})`);
     if (a.openDays && !a.openDays.includes(wd)) r.warn.push(`laut Info heute geschlossen (offen: ${a.openDays.map(x => WD[x]).join(', ')})`);
     if (a.type === 'food' && holiday) r.warn.push('Feiertag: viele Lokale geschlossen, Picknick einplanen');
+    if ((a.type === 'shop' || a.type === 'garden') && holiday) r.warn.push('Feiertag: Supermärkte und Läden geschlossen');
     rows.push(r); t = r.end; p = pos(a);
   });
   let conflict = false;
@@ -252,7 +254,7 @@ function suggestNow() {
 // ---------- Bilder (Wikimedia Commons) ----------
 let IMG = (() => { try { return JSON.parse(localStorage.getItem(LS_IMG)) || {}; } catch { return {}; } })();
 async function images(a) {
-  if (!a || a.type === 'food' || a.type === 'travel' || a.custom) return [];
+  if (!a || INDOOR_TYPES.includes(a.type) || a.type === 'travel' || a.custom) return [];
   const q = a.imgQ || `${a.title} Madeira`;
   if (IMG[q]) return IMG[q];
   if (!navigator.onLine) return [];
@@ -311,6 +313,7 @@ const L = {
 const view = () => $('#view');
 function render() {
   objUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
+  if (poolMap) { poolMap.remove(); poolMap = null; }
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   $('#net').classList.toggle('off', !navigator.onLine);
   const n = now();
@@ -430,8 +433,20 @@ function renderPool() {
   const f = S.poolFilter;
   const items = [...ACTIVITIES, ...S.custom].filter(a => !a.fixed && !a.util && a.type !== 'travel')
     .filter(a => f === 'all' || (f === 'free' ? !plannedDate(a.id) : a.type === f));
-  const filters = [['all', 'Alle'], ['free', 'Nicht verplant'], ['hike', '🥾 Wandern'], ['sight', '📍 Sehenswert'], ['relax', '🌴 Entspannung'], ['food', '🍽️ Essen']];
-  view().innerHTML = `<div class="filters">${filters.map(([k, t]) => `<button class="btn sm ${f === k ? 'on' : ''}" data-a="pf" data-f="${k}">${t}</button>`).join('')}</div>
+  const filters = [['all', 'Alle'], ['free', 'Nicht verplant'], ['hike', '🥾 Wandern'], ['sight', '📍 Sehenswert'], ['relax', '🌴 Entspannung'], ['food', '🍽️ Essen'], ['shop', '🛒 Einkaufen'], ['garden', '🌱 Gartencenter']];
+  const pv = S.poolView, mapOk = !!window.L?.map;
+  const head = `<div class="row" style="margin-bottom:6px">
+      <button class="btn sm ${pv === 'list' ? 'primary' : ''}" data-a="pv" data-v="list">☰ Liste</button>
+      <button class="btn sm ${pv === 'map' ? 'primary' : ''}" data-a="pv" data-v="map">🗺️ Karte</button>
+      <span class="spacer"></span><span class="muted small">${items.length} Orte</span></div>
+    <div class="filters">${filters.map(([k, t]) => `<button class="btn sm ${f === k ? 'on' : ''}" data-a="pf" data-f="${k}">${t}</button>`).join('')}</div>`;
+  if (pv === 'map') {
+    view().innerHTML = head + (mapOk ? '<div id="poolMap" class="pool-map"></div><div class="muted small" style="margin-top:6px">Angesehene Kartenausschnitte bleiben offline gespeichert.</div>'
+      : '<div class="card muted">Kartenbibliothek nicht geladen.</div>');
+    if (mapOk) drawPoolMap(items);
+    return;
+  }
+  view().innerHTML = `${head}
     ${items.map(a => {
       const pd = plannedDate(a.id);
       const best = tripDates().map(d => ({ d, s: scoreAct(a, d) })).filter(x => x.s != null).sort((x, y) => y.s - x.s)[0];
@@ -442,6 +457,26 @@ function renderPool() {
     }).join('')}
     <button class="btn" data-a="custom" data-d="">✎ Eigene Idee hinzufügen</button>`;
   items.forEach(async a => { const im = await images(a); const el = document.querySelector(`[data-thumb="${a.id}"]`); if (el && im[0]) { el.style.backgroundImage = `url("${im[0].src}")`; el.textContent = ''; } });
+}
+
+// Karte der gefilterten Ideen (Leaflet als window.L, da „L“ hier die Link-Helfer sind)
+let poolMap = null;
+function drawPoolMap(items) {
+  const Lf = window.L;
+  poolMap = Lf.map('poolMap', { zoomControl: true, attributionControl: true });
+  Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(poolMap);
+  const pin = (emoji, cls) => Lf.divIcon({ className: '', html: `<div class="map-pin ${cls}">${emoji}</div>`, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
+  const pts = [[TRIP.hotel.lat, TRIP.hotel.lon]];
+  Lf.marker(pts[0], { icon: pin('🏨', 'hotel'), zIndexOffset: 1000 }).addTo(poolMap).bindPopup(`<b>${esc(TRIP.hotel.name)}</b>`);
+  for (const a of items) {
+    const p = pos(a), pd = plannedDate(a.id);
+    pts.push([p.lat, p.lon]);
+    Lf.marker([p.lat, p.lon], { icon: pin(TYPE_ICON[a.type], `type-${a.type}${S.done[a.id] ? ' done' : ''}`), title: a.title }).addTo(poolMap)
+      .bindPopup(`<b>${esc(a.title)}</b><div class="muted small">${TYPE_NAME[a.type]} · ${pd ? '📅 ' + dLabel(pd) : 'nicht verplant'} · ca. ${travelMin(TRIP.hotel, p)} Min. ab Hotel</div>
+        <div class="row" style="margin-top:6px"><button class="btn sm primary" data-map-detail="${a.id}">ℹ️ Details</button><a class="btn sm" href="${L.nav(a)}" target="_blank" rel="noopener">🚗 Navi</a></div>`);
+  }
+  poolMap.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-map-detail]'); if (b) b.onclick = () => openDetail(b.dataset.mapDetail); });
+  if (pts.length > 1) poolMap.fitBounds(pts, { padding: [30, 30], maxZoom: 14 }); else poolMap.setView(pts[0], 11);
 }
 
 function renderWeather() {
@@ -594,6 +629,7 @@ const H = {
   sel: ds => { S.sel = ds.d; if (ds.mode) S.planMode = ds.mode; S.tab = 'plan'; save(); render(); },
   mode: ds => { S.planMode = ds.m; save(); render(); },
   pf: ds => { S.poolFilter = ds.f; save(); render(); },
+  pv: ds => { S.poolView = ds.v; save(); render(); },
   up: ds => { const p = S.days[ds.d].program, i = +ds.i; if (i > 0) [p[i - 1], p[i]] = [p[i], p[i - 1]]; save(); render(); },
   down: ds => { const p = S.days[ds.d].program, i = +ds.i; if (i < p.length - 1) [p[i + 1], p[i]] = [p[i], p[i + 1]]; save(); render(); },
   rm: ds => { const t = act(S.days[ds.d].program[+ds.i])?.title; S.days[ds.d].program.splice(+ds.i, 1); save(); render(); toast(`„${t}“ → Ideen`); },
@@ -624,7 +660,7 @@ const H = {
     const place = $('#cPlace').value.trim(), m = place.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || place.match(/(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/);
     const zone = $('#cZone').value, z = ZONES[zone];
     const a = { id: 'c-' + Date.now(), custom: true, title, type: $('#cType').value, dur: parseFloat($('#cDur').value.replace(',', '.')) || 1, zone,
-      profile: $('#cType').value === 'food' ? 'indoor' : 'coast', lat: m ? +m[1] : z.lat, lon: m ? +m[2] : z.lon,
+      profile: INDOOR_TYPES.includes($('#cType').value) ? 'indoor' : 'coast', lat: m ? +m[1] : z.lat, lon: m ? +m[2] : z.lon,
       mapsQ: m ? null : (place && !place.startsWith('http') ? place : null), komoot: $('#cKomoot').value.trim() || null, desc: $('#cDesc').value.trim(), tips: [] };
     if (place.startsWith('http') && !m) a.info = place;
     S.custom.push(a); if (ds.d) S.days[ds.d].program.push(a.id); save(); closeSheet(); render(); toast('Gespeichert');
