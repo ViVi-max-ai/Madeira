@@ -441,7 +441,8 @@ function renderPool() {
       <span class="spacer"></span><span class="muted small">${items.length} Orte</span></div>
     <div class="filters">${filters.map(([k, t]) => `<button class="btn sm ${f === k ? 'on' : ''}" data-a="pf" data-f="${k}">${t}</button>`).join('')}</div>`;
   if (pv === 'map') {
-    view().innerHTML = head + (mapOk ? '<div id="poolMap" class="pool-map"></div><div class="muted small" style="margin-top:6px">Angesehene Kartenausschnitte bleiben offline gespeichert.</div>'
+    const fileHint = location.protocol === 'file:' ? '<div class="warn small" style="margin-bottom:6px">⚠️ Lokal als Datei geöffnet: OpenStreetMap blockiert die Karte („Access blocked“), weil der Browser keinen Referer sendet. Über GitHub Pages oder http://localhost funktioniert sie.</div>' : '';
+    view().innerHTML = head + (mapOk ? fileHint + '<div id="poolMap" class="pool-map"></div><div class="muted small" style="margin-top:6px">Angesehene Kartenausschnitte bleiben offline gespeichert.</div>'
       : '<div class="card muted">Kartenbibliothek nicht geladen.</div>');
     if (mapOk) drawPoolMap(items);
     return;
@@ -464,7 +465,8 @@ let poolMap = null;
 function drawPoolMap(items) {
   const Lf = window.L;
   poolMap = Lf.map('poolMap', { zoomControl: true, attributionControl: true });
-  Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(poolMap);
+  // crossOrigin: Kacheln als CORS laden, sonst kann der Service Worker sie nicht offline speichern
+  Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap', crossOrigin: true }).addTo(poolMap);
   const pin = (emoji, cls) => Lf.divIcon({ className: '', html: `<div class="map-pin ${cls}">${emoji}</div>`, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
   const pts = [[TRIP.hotel.lat, TRIP.hotel.lon]];
   Lf.marker(pts[0], { icon: pin('🏨', 'hotel'), zIndexOffset: 1000 }).addTo(poolMap).bindPopup(`<b>${esc(TRIP.hotel.name)}</b>`);
@@ -519,7 +521,8 @@ function renderInfo() {
       ${S.demo ? `<label class="fld">Simuliertes Datum</label><input type="date" min="${TRIP.start}" max="${TRIP.end}" value="${S.simDate}" data-c="simDate">
       <label class="fld">Simulierte Uhrzeit</label><input type="time" value="${S.simTime}" data-c="simTime">
       <div class="row" style="margin-top:8px"><button class="btn sm" data-a="reroll">🎲 Anderes Testwetter</button></div>` : ''}</div>
-    <div class="muted small" style="text-align:center;margin:16px 0">Bilder: Wikimedia Commons · Wetter: Open-Meteo</div>`;
+    <div class="muted small" style="text-align:center;margin:16px 0">Bilder: Wikimedia Commons · Wetter: Open-Meteo · Karte: OpenStreetMap<br><span id="appVer"></span></div>`;
+  window.caches?.keys().then(ks => { const v = ks.find(k => /^madeira26-v\d+$/.test(k)); const el = $('#appVer'); if (el) el.textContent = 'App-Version: ' + (v ? v.replace('madeira26-', '') : 'ohne Offline-Cache'); }).catch(() => {});
 }
 
 // ---------- Sheets ----------
@@ -750,4 +753,11 @@ document.addEventListener('visibilitychange', async () => { if (document.visibil
 { const q = new URLSearchParams(location.search); if (q.get('tab')) S.tab = q.get('tab'); if (q.get('d')) S.sel = q.get('d'); }
 render();
 fetchWeather().then(ok => ok && render());
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // Neue Version: beim Zurückkehren in die App nach Updates suchen und nach dem Wechsel einmal neu laden
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
+}

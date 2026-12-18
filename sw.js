@@ -1,9 +1,10 @@
 // Service Worker: App offline, Bilder dauerhaft im Cache, Wetter/APIs netzwerk-zuerst
-const VERSION = 'madeira26-v7';
+const VERSION = 'madeira26-v9';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' umgeht den HTTP-Cache (GitHub Pages: 10 Min.), sonst landen alte Dateien im neuen Cache
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== 'madeira26-img' && k !== 'madeira26-tiles').map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -25,7 +26,12 @@ self.addEventListener('fetch', e => {
   if (url.hostname === 'tile.openstreetmap.org') {
     e.respondWith(caches.open('madeira26-tiles').then(async c => {
       const hit = await c.match(req.url); if (hit) return hit;
-      try { const r = await fetch(req); if (r.ok) c.put(req.url, r.clone()); return r; } catch { return Response.error(); }
+      try {
+        const r = await fetch(req);
+        // Gesperrte Kacheln („Access blocked“) kommen mit Status 200, aber cache-control: no-cache → nicht speichern
+        if (r.ok && !/no-cache|no-store/i.test(r.headers.get('cache-control') || '')) c.put(req.url, r.clone());
+        return r;
+      } catch { return Response.error(); }
     }));
     return;
   }
