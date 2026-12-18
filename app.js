@@ -305,7 +305,9 @@ async function fillPhotos(el, key) {
 const L = {
   nav: a => `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}&travelmode=driving`,
   apple: a => `https://maps.apple.com/?daddr=${a.lat},${a.lon}&dirflg=d`,
-  place: a => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.mapsQ || `${a.lat},${a.lon}`)}`,
+  // Immer Koordinaten (geprüft), nie Freitext: Google wählt bei Textsuche teils den falschen Ort.
+  // Ausnahme: eigene Ideen, bei denen nur ein Suchbegriff statt Koordinaten eingegeben wurde.
+  place: a => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.lat != null && !(a.custom && a.mapsQ) ? `${a.lat},${a.lon}` : a.mapsQ)}`,
   komoot: a => S.komoot[a.id] || a.komoot || null
 };
 
@@ -500,7 +502,7 @@ function renderWeather() {
 }
 
 function renderInfo() {
-  view().innerHTML = `<div class="card"><h3>Reise</h3><div class="small">✈️ ${esc(TRIP.flightOut)}<br>✈️ ${esc(TRIP.flightBack)}<br>🏨 <a href="${L.place({ mapsQ: TRIP.hotel.q })}" target="_blank" rel="noopener">${esc(TRIP.hotel.name)}, Caniço de Baixo</a><br>🚗 ${esc(TRIP.car)}</div></div>
+  view().innerHTML = `<div class="card"><h3>Reise</h3><div class="small">✈️ ${esc(TRIP.flightOut)}<br>✈️ ${esc(TRIP.flightBack)}<br>🏨 <a href="${L.place(TRIP.hotel)}" target="_blank" rel="noopener">${esc(TRIP.hotel.name)}, Caniço de Baixo</a><br>🚗 ${esc(TRIP.car)}</div></div>
     <div class="card"><h3>Wandern 2026: Regeln</h3><ul class="tips small">
       <li>Klassifizierte PR-Wege kosten <b>4,50 € p. P.</b>, der <b>PR1 10,50 €</b>. Reservierung und Bezahlung nur online über <a href="https://simplifica.madeira.gov.pt/services/78-82-259" target="_blank" rel="noopener">SIMplifica</a>. Ohne Reservierung drohen Bußgelder.</li>
       <li>PR1 ist seit der Wiedereröffnung 2026 <b>Einbahn</b> Richtung Pico Ruivo.</li>
@@ -510,7 +512,7 @@ function renderInfo() {
     ${CHECKLIST.map(g => `<div class="card"><h3>${g.g}</h3>${g.items.map(it => `<label class="check ${S.check[it] ? 'on' : ''}"><input type="checkbox" data-c="check" data-k="${esc(it)}" ${S.check[it] ? 'checked' : ''}><span>${esc(it)}</span></label>`).join('')}</div>`).join('')}
     <div class="card"><h3>Madeira-Küche zum Probieren</h3><div class="small">Espetada (Rindfleischspieß), Bolo do caco mit Knoblauchbutter, Prego no bolo do caco, Espada com banana (Degenfisch), Lapas (Napfschnecken), Milho frito, Bife de atum, Bolo de mel (Honigkuchen, Weihnachten!), Poncha, Maracuja-Pudding, Madeira-Wein.</div></div>
     <div class="card"><h3>Links</h3>${LINKS.map(l => `<a class="list-btn" href="${l.u}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join('')}</div>
-    <div class="card"><h3>Notfall</h3>${EMERGENCY.map(e => `<a class="list-btn" href="${e.tel ? 'tel:' + e.tel : L.place({ mapsQ: e.maps })}" target="_blank" rel="noopener"><b>${esc(e.t)}</b><br><span class="muted small">${esc(e.v)}</span></a>`).join('')}</div>
+    <div class="card"><h3>Notfall</h3>${EMERGENCY.map(e => `<a class="list-btn" href="${e.tel ? 'tel:' + e.tel : L.place(e)}" target="_blank" rel="noopener"><b>${esc(e.t)}</b><br><span class="muted small">${esc(e.v)}</span></a>`).join('')}</div>
     <div class="card"><h3>Offline & Daten</h3>
       <div class="row wrap"><button class="btn primary" data-a="offline">⬇️ Alles offline laden</button>
       <button class="btn" data-a="export">📤 Plan exportieren</button><button class="btn" data-a="import">📥 Plan importieren</button></div>
