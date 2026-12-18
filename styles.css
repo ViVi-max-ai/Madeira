@@ -152,3 +152,5 @@ label.fld { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 
 .hero .muted { color: rgba(255,255,255,.85); }
 .big { font-size: 28px; font-weight: 700; }
 .diffrow { display: flex; gap: 8px; align-items: center; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.geo-btn { font-size: 16px; line-height: 30px !important; text-align: center; text-decoration: none; }
+.geo-btn.on { background: #1a73e8 !important; }

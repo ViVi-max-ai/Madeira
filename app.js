@@ -302,6 +302,8 @@ async function fillPhotos(el, key) {
 }
 
 // ---------- Links ----------
+// Apple-Karten-Links nur auf Apple-Geräten zeigen (iPadOS meldet sich als Macintosh)
+const IS_APPLE = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 const L = {
   nav: a => `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lon}&travelmode=driving`,
   apple: a => `https://maps.apple.com/?daddr=${a.lat},${a.lon}&dirflg=d`,
@@ -315,7 +317,7 @@ const L = {
 const view = () => $('#view');
 function render() {
   objUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
-  if (poolMap) { poolMap.remove(); poolMap = null; }
+  if (poolMap) { stopGeo(); poolMap.remove(); poolMap = null; }
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   $('#net').classList.toggle('off', !navigator.onLine);
   const n = now();
@@ -397,7 +399,7 @@ function renderToday() {
     ${cur ? `<div class="card"><div class="muted small">${cur.start <= n.m ? 'Jetzt' : 'Als Nächstes · ' + fmt(cur.start)}</div><h3 data-a="detail" data-id="${cur.a.id}" data-d="${d}">${TYPE_ICON[cur.a.type]} ${esc(cur.a.title)}</h3>
       <div class="links">
         <a class="primary" href="${L.nav(cur.a)}" target="_blank" rel="noopener">🚗 Navigation</a>
-        <a href="${L.apple(cur.a)}" target="_blank" rel="noopener">🗺️ Apple Karten</a>
+        ${IS_APPLE ? `<a href="${L.apple(cur.a)}" target="_blank" rel="noopener">🗺️ Apple Karten</a>` : ''}
         ${L.komoot(cur.a) ? `<a href="${L.komoot(cur.a)}" target="_blank" rel="noopener">🥾 Komoot</a>` : ''}
         <a href="#" data-a="detail" data-id="${cur.a.id}" data-d="${d}">ℹ️ Details</a></div></div>` : ''}
     <div class="row wrap"><button class="btn primary" data-a="suggest">✨ Was jetzt? (spontan)</button><button class="btn" data-a="optimize">🔄 Plan nach Wetter</button></div>
@@ -481,6 +483,50 @@ function drawPoolMap(items) {
   }
   poolMap.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-map-detail]'); if (b) b.onclick = () => openDetail(b.dataset.mapDetail); });
   if (pts.length > 1) poolMap.fitBounds(pts, { padding: [30, 30], maxZoom: 14 }); else poolMap.setView(pts[0], 11);
+  // Eigener Standort: Knopf unter dem Zoom; bleibt bis zum Ausschalten aktiv (auch nach Filterwechsel)
+  const ctl = Lf.control({ position: 'topleft' });
+  ctl.onAdd = () => {
+    const d = Lf.DomUtil.create('div', 'leaflet-bar');
+    d.innerHTML = `<a href="#" role="button" title="Mein Standort" class="geo-btn${geoOn ? ' on' : ''}">📍</a>`;
+    Lf.DomEvent.disableClickPropagation(d);
+    d.firstChild.onclick = e => { e.preventDefault(); geoOn = !geoOn; d.firstChild.classList.toggle('on', geoOn); geoOn ? startGeo(true) : stopGeo(); };
+    return d;
+  };
+  ctl.addTo(poolMap);
+  if (geoOn) startGeo(false);
+}
+
+let geoOn = false, geoWatch = null, geoLayer = null;
+function startGeo(center) {
+  if (!navigator.geolocation) { alert('Standort wird von diesem Browser nicht unterstützt.'); geoOn = false; return; }
+  if (location.protocol === 'file:') { alert('Standort funktioniert nur über die https-Adresse der App, nicht als lokale Datei.'); geoOn = false; return; }
+  const Lf = window.L, map = poolMap;
+  geoWatch = navigator.geolocation.watchPosition(p => {
+    if (!poolMap || poolMap !== map) return;
+    const ll = [p.coords.latitude, p.coords.longitude], acc = p.coords.accuracy;
+    if (!geoLayer) {
+      const ring = Lf.circle(ll, { radius: acc, color: '#1a73e8', weight: 1, fillOpacity: 0.12, interactive: false });
+      const dot = Lf.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })
+        .bindPopup(() => `<b>Mein Standort</b><div class="muted small">Genauigkeit ca. ${Math.round(geoLayer.acc)} m</div>`);
+      geoLayer = Lf.layerGroup([ring, dot]).addTo(map);
+      geoLayer.ring = ring; geoLayer.dot = dot;
+    } else { geoLayer.ring.setLatLng(ll).setRadius(acc); geoLayer.dot.setLatLng(ll); }
+    geoLayer.acc = acc;
+    if (center) { map.setView(ll, Math.max(map.getZoom(), 15)); center = false; }
+  }, err => {
+    stopGeo(); geoOn = false;
+    document.querySelector('.geo-btn')?.classList.remove('on');
+    alert(err.code === 1 && !IS_APPLE
+      ? 'Standortzugriff abgelehnt. Android: in Chrome auf das Symbol links neben der Adresse tippen → Berechtigungen → Standort erlauben (installierte App: lange auf das Icon drücken → App-Info → Berechtigungen → Standort). Außerdem muss der Standort am Handy eingeschaltet sein.'
+      : err.code === 1
+      ? 'Standortzugriff abgelehnt. iPhone: Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden der App“ (bzw. für die Home-Bildschirm-App erneut erlauben).'
+      : 'Standort konnte nicht ermittelt werden. Bitte im Freien erneut versuchen.');
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+}
+function stopGeo() {
+  if (geoWatch != null) navigator.geolocation.clearWatch(geoWatch);
+  geoWatch = null;
+  if (geoLayer) { geoLayer.remove(); geoLayer = null; }
 }
 
 function renderWeather() {
@@ -516,7 +562,7 @@ function renderInfo() {
     <div class="card"><h3>Offline & Daten</h3>
       <div class="row wrap"><button class="btn primary" data-a="offline">⬇️ Alles offline laden</button>
       <button class="btn" data-a="export">📤 Plan exportieren</button><button class="btn" data-a="import">📥 Plan importieren</button></div>
-      <div class="muted small" style="margin-top:6px">Plan und Notizen liegen nur auf diesem Gerät. Für das zweite iPhone: exportieren, per AirDrop schicken, dort importieren. Fotos bleiben auf dem Gerät, also zusätzlich in der Fotos-App sichern.</div>
+      <div class="muted small" style="margin-top:6px">Plan und Notizen liegen nur auf diesem Gerät. Für das zweite Handy: exportieren, per AirDrop (iPhone → iPhone) oder Messenger/E-Mail (z. B. iPhone → Android) schicken, dort die Datei sichern und importieren. Fotos bleiben auf dem Gerät, also zusätzlich in der Fotos-/Galerie-App sichern.</div>
       <div class="row" style="margin-top:8px"><button class="btn sm" data-a="reset">Plan zurücksetzen</button></div></div>
     <div class="card"><h3>🧪 Testmodus</h3><div class="small muted">Simuliertes Wetter und Datum, um Optimierung und „Heute“ schon jetzt auszuprobieren.</div>
       <label class="check"><input type="checkbox" data-c="demo" ${S.demo ? 'checked' : ''}><span>Testmodus aktiv</span></label>
@@ -548,7 +594,7 @@ async function openDetail(id, d) {
     <div class="facts">${facts.map(([k, v]) => `<div>${k}<b>${esc(v)}</b></div>`).join('')}</div>
     ${a.lat != null ? `<div class="links">
       <a class="primary" href="${L.nav(a)}" target="_blank" rel="noopener">🚗 Navigation</a>
-      <a href="${L.apple(a)}" target="_blank" rel="noopener">🗺️ Apple Karten</a>
+      ${IS_APPLE ? `<a href="${L.apple(a)}" target="_blank" rel="noopener">🗺️ Apple Karten</a>` : ''}
       <a href="${L.place(a)}" target="_blank" rel="noopener">📍 Google Maps</a>
       ${L.komoot(a) ? `<a href="${L.komoot(a)}" target="_blank" rel="noopener">🥾 Komoot-Tour</a>` : ''}
       ${a.info ? `<a href="${a.info}" target="_blank" rel="noopener">ℹ️ Infos</a>` : ''}
